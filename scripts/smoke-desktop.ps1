@@ -2,6 +2,10 @@ param([Parameter(Mandatory = $true)][string]$Executable)
 
 $ErrorActionPreference = 'Stop'
 $Executable = (Resolve-Path -LiteralPath $Executable).Path
+$versionInfo = [Diagnostics.FileVersionInfo]::GetVersionInfo($Executable)
+if (-not $versionInfo.FileVersion -or $versionInfo.ProductName -ne 'SignHelpYou') {
+    throw 'EXE 缺少 Windows 产品名称或文件版本资源'
+}
 $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
 $fixture = [IO.Path]::GetFullPath((Join-Path $tempRoot ('signhelpyou-smoke-' + [Guid]::NewGuid().ToString('N'))))
 if (-not $fixture.StartsWith($tempRoot, [StringComparison]::OrdinalIgnoreCase)) {

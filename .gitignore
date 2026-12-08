@@ -6,7 +6,8 @@ web/dist/*
 web/wailsjs/
 web/package.json.md5
 cmd/desktop/build/bin/
-cmd/desktop/build/windows/
+cmd/desktop/build/windows/*
+!cmd/desktop/build/windows/info.json
 cmd/desktop/*.syso
 release/
 __pycache__/
