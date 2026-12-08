@@ -1,0 +1,21 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "SignHelpYou",
+  "outputfilename": "SignHelpYou",
+  "frontend:dir": "../../web",
+  "frontend:install": "npm ci",
+  "frontend:build": "npm run build:desktop",
+  "frontend:dev:watcher": "npm run dev -- --mode desktop",
+  "frontend:dev:serverUrl": "auto",
+  "wailsjsdir": "../../web/wailsjs",
+  "author": {
+    "name": "SignHelpYou"
+  },
+  "info": {
+    "companyName": "SignHelpYou",
+    "productName": "SignHelpYou",
+    "productVersion": "1.0.0",
+    "fileVersion": "1.0.0.0",
+    "comments": "签到与 Token 续期桌面管理"
+  }
+}
