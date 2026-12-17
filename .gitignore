@@ -21,3 +21,6 @@ token.txt
 成功的py/
 签到过程中的失败/
 *.exe
+*.msi
+*.wixobj
+*.wixpdb

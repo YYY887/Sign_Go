@@ -26,10 +26,11 @@ import {
 import AccountDialog from "./components/AccountDialog.vue";
 import TokenHistoryDialog from "./components/TokenHistoryDialog.vue";
 import { encryptLoginCredentials } from "./lib/loginEncryption.js";
+import { isDesktop } from "./lib/platform.js";
 
 const route = useRoute();
 const router = useRouter();
-const session = ref(localStorage.getItem("signweb_session") || "");
+const session = ref(isDesktop ? "" : localStorage.getItem("signweb_session") || "");
 const loginEmail = ref("");
 const password = ref("");
 const loginError = ref("");
@@ -49,7 +50,7 @@ const sectionTabs = [
   { key: "mail-history", label: "邮件通知历史", icon: Message },
   { key: "activity", label: "执行记录", icon: Document },
   { key: "admin", label: "管理员设置", icon: Setting },
-];
+].filter(item => !isDesktop || item.key !== "admin");
 const mobileNav = ref(false);
 const endpoints = {
   overview: "/api/overview",
@@ -113,7 +114,7 @@ const accountForm = reactive({
 const adminForm = reactive({ email: "", currentPassword: "", newPassword: "", confirmPassword: "" });
 
 async function api(path, options = {}) {
-  const credential = session.value;
+  const credential = isDesktop ? "" : session.value;
   const headers = {
     "Content-Type": "application/json",
     ...(credential ? { Authorization: `Bearer ${credential}` } : {}),
@@ -126,7 +127,7 @@ async function api(path, options = {}) {
   } catch {
     /* handled below */
   }
-  if (response.status === 401 && path !== "/api/login") {
+  if (!isDesktop && response.status === 401 && path !== "/api/login") {
     if (!options.signal?.aborted && credential === session.value) logout();
     throw new Error("登录已过期，请重新登录");
   }
@@ -136,6 +137,7 @@ async function api(path, options = {}) {
 }
 
 function logout() {
+  if (isDesktop) return;
   pageRequest?.abort();
   closeTokenHistory();
   accountOpen.value = false;
@@ -187,7 +189,7 @@ async function loadSection(update = {}) {
   loading.value = false;
   const page = section.value;
   let path = endpoints[page];
-  if (!session.value || !path || (page === "overview" && !overviewLimits)) return;
+  if ((!isDesktop && !session.value) || !path || (page === "overview" && !overviewLimits)) return;
   if (page === "overview") path += `?${new URLSearchParams(overviewLimits)}`;
   const list = listPages[page];
   const pagination = list && { ...list, ...update };
@@ -574,6 +576,7 @@ function closeTokenHistory() {
 }
 
 provide("adminUi", {
+  api,
   loginEmail,
   password,
   loginError,
@@ -673,7 +676,7 @@ watch(section, () => {
         >
           <Document /><span>执行记录</span>
         </button>
-        <button :class="{ active: section === 'admin' }" @click="select('admin')">
+        <button v-if="!isDesktop" :class="{ active: section === 'admin' }" @click="select('admin')">
           <Setting /><span>管理员设置</span>
         </button>
       </nav>
@@ -682,7 +685,7 @@ watch(section, () => {
           <span class="status-dot"></span>
           <div><strong>服务运行中</strong><small>按学校规则签到</small></div>
         </div>
-        <button class="logout" @click="logout"><SwitchButton />退出登录</button>
+        <button v-if="!isDesktop" class="logout" @click="logout"><SwitchButton />退出登录</button>
       </div>
     </aside>
     <div v-if="mobileNav" class="nav-backdrop" @click="mobileNav = false"></div>

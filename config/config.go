@@ -34,6 +34,10 @@ func Load() (Config, error) {
 
 // LoadFile reads defaults from the specified file; exported environment variables win.
 func LoadFile(path string) (Config, error) {
+	return loadFile(path, true)
+}
+
+func loadFile(path string, requireAdmin bool) (Config, error) {
 	if err := loadDotenv(path); err != nil {
 		return Config{}, err
 	}
@@ -44,7 +48,7 @@ func LoadFile(path string) (Config, error) {
 		WebDist:       env("WEB_DIST", "web/dist"),
 		SchoolBaseURL: env("SCHOOL_BASE_URL", "https://xhbcs.henau.edu.cn"),
 	}
-	if strings.TrimSpace(c.AdminPassword) == "" || c.AdminPassword == "请换成管理密码" {
+	if requireAdmin && (strings.TrimSpace(c.AdminPassword) == "" || c.AdminPassword == "请换成管理密码") {
 		return c, errors.New("APP_ADMIN_PASSWORD 必须设置为管理密码")
 	}
 	key, err := base64.StdEncoding.DecodeString(os.Getenv("APP_DATA_KEY"))

@@ -17,7 +17,7 @@ try {
     $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
     try { $rng.GetBytes($keyBytes) } finally { $rng.Dispose() }
     $key = [Convert]::ToBase64String($keyBytes)
-    $config = "APP_ADMIN_PASSWORD=local-fixture-only`nAPP_DATA_KEY=$key`nAPP_DB_PATH=data/signweb.db`nDESKTOP_BACKGROUND_TASKS=false`nSMTP_ENABLED=false`nAUTO_CHECKIN_ENABLED=false`n"
+    $config = "APP_DATA_KEY=$key`nAPP_DB_PATH=data/signweb.db`nDESKTOP_BACKGROUND_TASKS=false`nSMTP_ENABLED=false`nAUTO_CHECKIN_ENABLED=false`n"
     [IO.File]::WriteAllText((Join-Path $fixture '.env'), $config, [Text.UTF8Encoding]::new($false))
     foreach ($mode in @('--init', '--check')) {
         $stdout = Join-Path $fixture 'stdout.json'
@@ -28,7 +28,7 @@ try {
             throw "桌面预检 $mode 失败：$([IO.File]::ReadAllText($stderr))"
         }
         $result = [IO.File]::ReadAllText($stdout) | ConvertFrom-Json
-        if ($mode -eq '--check' -and ($result.status -ne 'ok' -or $result.accounts -ne 0 -or $result.backgroundTasks -ne $false -or $result.embeddedFrontend -ne $true)) {
+        if ($mode -eq '--check' -and ($result.status -ne 'ok' -or $result.accounts -ne 0 -or $result.backgroundTasks -ne $false -or $result.embeddedFrontend -ne $true -or $result.authentication -ne 'desktop')) {
             throw '桌面预检结果无效'
         }
     }

@@ -68,16 +68,16 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o sig
 
 ## Windows 桌面版（Wails）
 
-桌面版复用现有 Vue 管理界面和 Go 业务服务，前端直接嵌入 EXE，不需要单独启动 Vue、Go 服务或本机 HTTP 端口。数据库与 `.env` 放在 EXE 旁边，使用原管理员账号登录。自动签到、续期和邮件继续使用本机 SQLite 中的配置。关闭窗口收起到系统托盘，菜单提供打开主窗口、收起到托盘和退出；选择退出才会停止本机任务。本机副本与服务器不会自动同步。
+双击 Windows MSI 安装后，从桌面或开始菜单打开 SignHelpYou，直接进入总览，**无需登录**。SQLite 和配置保存在 `%LOCALAPPDATA%\SignHelpYou`，升级和卸载均保留。关闭窗口会收起到系统托盘。在「自动任务」中开启「开机自启」，登录 Windows 后会在托盘启动。
 
 ```powershell
 go install github.com/wailsapp/wails/v2/cmd/wails@v2.13.0
-.\scripts\build-desktop.ps1 -SnapshotPath "包含 .env 和 data/signweb.db 的快照目录"
+.\scripts\build-desktop.ps1 -Version 1.1.0 -OutputDirectory release\desktop-public
 ```
 
-默认输出 `release/SignHelpYou-Desktop/SignHelpYou.exe`。支持 `--check` 安全验证、`--init` 显式初始化和 `--data-dir` 指定数据目录。构建脚本会保留已有桌面数据，源码仓库和公开发布包不包含真实数据库或密钥。完整配置、运行条件和升级方式见 [桌面版说明](docs/desktop.md)。
+输出 `SignHelpYou.msi`。新用户首次打开时自动初始化 SQLite 和密钥。迁移已有账号时，复制配套的 `.env` 和 `data/signweb.db` 到用户数据目录。完整配置与升级方式见 [桌面版说明](docs/desktop.md)。
 
-主分支与 PR 自动执行跨平台检查和构建。推送 `v1.0.1` 这样的新版本标签后，会通过相同检查，再自动发布包含 Windows 桌面 ZIP、Linux 服务端包和 SHA-256 校验文件的 GitHub Release。详见 [发布流程](CONTRIBUTING.md)。
+主分支与 PR 自动执行跨平台检查和构建，包括安装、升级和卸载验证。推送版本标签后，会通过相同检查，再自动发布包含 Windows MSI、Linux 服务端包和 SHA-256 校验文件的 GitHub Release。详见 [发布流程](CONTRIBUTING.md)。
 
 ## 环境变量与管理页的关系
 

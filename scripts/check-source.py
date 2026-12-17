@@ -12,7 +12,7 @@ for name in filter(None, paths):
     path = pathlib.PurePosixPath(name)
     if (
         path.name == ".env"
-        or path.suffix.lower() in {".db", ".sqlite", ".sqlite3", ".exe", ".log"}
+        or path.suffix.lower() in {".db", ".sqlite", ".sqlite3", ".exe", ".msi", ".log"}
         or path.parts[0] in {"data", "release"}
         or "node_modules" in path.parts
         or "webview" in path.parts
@@ -20,7 +20,7 @@ for name in filter(None, paths):
         problems.append((name, "private data or generated output"))
         continue
     source = root / name
-    if source.suffix.lower() not in {".go", ".py", ".js", ".vue", ".md", ".json", ".yml", ".ps1"}:
+    if source.suffix.lower() not in {".go", ".py", ".js", ".vue", ".md", ".json", ".yml", ".ps1", ".wxs"}:
         continue
     text = source.read_text(encoding="utf-8")
     if re.search(r"eyJ[A-Za-z0-9_-]{12,}\.[A-Za-z0-9_-]{12,}\.[A-Za-z0-9_-]{20,}", text):

@@ -12,12 +12,9 @@ foreach ($private in @('.env', 'data', 'webview', 'desktop.log')) {
         throw '公开发布包只允许无账号数据的构建目录，禁止包含真实配置、数据库或缓存'
     }
 }
-$files = @('SignHelpYou.exe', '使用说明.md', '.env.example') | ForEach-Object {
-    $path = Join-Path $Directory $_
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "缺少发布文件 $_" }
-    $path
-}
+$installer = Join-Path $Directory 'SignHelpYou.msi'
+if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) { throw '缺少 SignHelpYou.msi' }
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
-$archive = Join-Path $OutputDirectory "SignHelpYou-v$Version-windows-amd64.zip"
-Compress-Archive -LiteralPath $files -DestinationPath $archive -CompressionLevel Optimal -Force
+$archive = Join-Path $OutputDirectory "SignHelpYou-v$Version-windows-amd64.msi"
+Copy-Item -LiteralPath $installer -Destination $archive -Force
 Write-Output $archive

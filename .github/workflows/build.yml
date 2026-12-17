@@ -81,13 +81,16 @@ jobs:
       - name: Smoke test without external operations
         shell: pwsh
         run: ./scripts/smoke-desktop.ps1 -Executable release/desktop-public/SignHelpYou.exe
+      - name: Test installer, upgrade and uninstaller
+        shell: pwsh
+        run: ./scripts/smoke-installer.ps1 -Executable release/desktop-public/SignHelpYou.exe
       - name: Package
         shell: pwsh
         run: ./scripts/package-desktop.ps1 -Directory release/desktop-public -Version $env:RELEASE_VERSION.Substring(1)
       - uses: actions/upload-artifact@v7
         with:
           name: windows-desktop
-          path: release/packages/*.zip
+          path: release/packages/*.msi
           if-no-files-found: error
           retention-days: 14
 
@@ -152,7 +155,7 @@ jobs:
         run: |
           set -euo pipefail
           cd packages
-          sha256sum *.zip *.tar.gz > SHA256SUMS.txt
+          sha256sum *.msi *.tar.gz > SHA256SUMS.txt
           if gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft > existing.txt 2>/dev/null; then
             if [ "$(cat existing.txt)" != true ]; then
               printf 'Release already published; use a new version tag.\n' >&2
@@ -161,7 +164,7 @@ jobs:
           else
             gh release create "$RELEASE_TAG" --verify-tag --title "SignHelpYou $RELEASE_TAG" --generate-notes --draft
           fi
-          gh release upload "$RELEASE_TAG" ./*.zip ./*.tar.gz SHA256SUMS.txt --clobber
+          gh release upload "$RELEASE_TAG" ./*.msi ./*.tar.gz SHA256SUMS.txt --clobber
           prerelease=false
           [[ "$RELEASE_TAG" != *-* ]] || prerelease=true
           gh release edit "$RELEASE_TAG" --draft=false --prerelease="$prerelease"

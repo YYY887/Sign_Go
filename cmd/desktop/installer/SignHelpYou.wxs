@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="$(var.ProductName)" Language="1033" Version="$(var.Version)"
+           Manufacturer="SignHelpYou" UpgradeCode="$(var.UpgradeCode)">
+    <Package InstallerVersion="500" Platform="x64" InstallScope="perUser" Compressed="yes" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <MajorUpgrade Schedule="afterInstallExecute" AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of SignHelpYou is already installed." />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="REINSTALLMODE" Value="amus" />
+    <Icon Id="AppIcon" SourceFile="$(var.AppIcon)" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="UserProgramsFolder" Name="Programs">
+          <Directory Id="AppInstallFolder" Name="$(var.ProductName)" />
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder" />
+      <Directory Id="DesktopFolder" />
+      <Directory Id="StartupFolder" />
+    </Directory>
+
+    <DirectoryRef Id="AppInstallFolder">
+      <Component Id="DesktopProgram" Guid="$(var.ProgramComponent)" Win64="yes">
+        <File Id="ApplicationExe" Source="$(var.AppExe)" Name="SignHelpYou.exe" />
+        <File Id="DesktopDocumentation" Source="$(var.Documentation)" Name="README.md" />
+        <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="$(var.ProductName)"
+                  Target="[#ApplicationExe]" WorkingDirectory="AppInstallFolder" />
+        <Shortcut Id="DesktopShortcut" Directory="DesktopFolder" Name="$(var.ProductName)"
+                  Target="[#ApplicationExe]" WorkingDirectory="AppInstallFolder" />
+        <RemoveFile Id="StartupShortcutCleanup" Directory="StartupFolder" Name="$(var.ProductName).lnk" On="uninstall" />
+        <RemoveFolder Id="RemoveProgramDirectory" On="uninstall" />
+        <RemoveFolder Id="RemoveEmptyProgramsDirectory" Directory="UserProgramsFolder" On="uninstall" />
+        <RegistryValue Root="HKCU" Key="Software\$(var.ProductName)" Name="Installed"
+                       Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <Feature Id="Desktop" Title="SignHelpYou" Level="1">
+      <ComponentRef Id="DesktopProgram" />
+    </Feature>
+  </Product>
+</Wix>

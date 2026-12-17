@@ -10,7 +10,7 @@
 
 ## 发布
 
-主分支与 PR 自动执行 Linux/Windows 的格式、测试、静态检查和服务器编译，再构建 Windows EXE 与 Linux 服务端包。工作流中的桌面预检使用临时空数据库，明确关闭后台任务，不需要生产密钥或 SSH 凭据。
+主分支与 PR 自动执行 Linux/Windows 的格式、测试、静态检查和服务器编译，再构建 Windows MSI 与 Linux 服务端包。桌面免登录通过进程内访问边界实现，Web 服务端继续要求 JWT。安装测试使用独立的产品标识和临时数据验证安装、升级与卸载。预检不执行后台任务。
 
 发布新版本前更新 `CHANGELOG.md`，提交并推送代码，然后创建一个新的 SemVer 标签：
 
@@ -19,7 +19,7 @@ git tag -a v1.0.1 -m "Release v1.0.1"
 git push origin v1.0.1
 ```
 
-标签触发同一质量门槛，通过后自动创建 GitHub Release，附上 Windows ZIP、Linux tar.gz 和 `SHA256SUMS.txt`。`v1.1.0-beta.1` 这样的标签会标为预发布。已发布版本不可覆盖，修复应发布新标签；工作流失败时不会提前公开不完整的发布。
+标签触发同一质量门槛，通过后自动创建 GitHub Release，附上 Windows MSI、Linux tar.gz 和 `SHA256SUMS.txt`。`v1.2.0-beta.1` 这样的标签会标为预发布。已发布版本不可覆盖，修复应发布新标签。
 
 发布步骤只使用 GitHub 自动提供的 `GITHUB_TOKEN`，仅发布任务具有 `contents: write` 权限。无须配置生产数据库、Token、SMTP 密码或 SSH 密钥。
 

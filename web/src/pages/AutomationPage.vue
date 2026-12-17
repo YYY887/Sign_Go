@@ -1,7 +1,35 @@
 <script setup>
-import { inject } from "vue";
-import { Calendar, Refresh, Clock, Warning } from "@element-plus/icons-vue";
-const { settings, busy, pageReady, saveAutomation } = inject("adminUi");
+import { inject, onMounted, ref } from "vue";
+import { ElMessage } from "element-plus";
+import { Calendar, Refresh, Clock, Warning, SwitchButton } from "@element-plus/icons-vue";
+import { isDesktop } from "../lib/platform.js";
+const { settings, busy, pageReady, saveAutomation, api } = inject("adminUi");
+const startup = ref(null);
+const startupBusy = ref(false);
+
+onMounted(async () => {
+  if (!isDesktop) return;
+  try {
+    startup.value = (await api("/api/desktop/startup")).enabled;
+  } catch (error) {
+    ElMessage.error(error.message);
+  }
+});
+
+async function updateStartup(enabled) {
+  startupBusy.value = true;
+  try {
+    const result = await api("/api/desktop/startup", {
+      method: "PUT",
+      body: JSON.stringify({ enabled }),
+    });
+    startup.value = result.enabled;
+  } catch (error) {
+    ElMessage.error(error.message);
+  } finally {
+    startupBusy.value = false;
+  }
+}
 </script>
 
 <template>
@@ -9,7 +37,7 @@ const { settings, busy, pageReady, saveAutomation } = inject("adminUi");
     <div class="page-heading">
       <div>
         <h1>自动任务</h1>
-        <p>所有时间均按北京时间执行；保存后对服务端生效。</p>
+        <p>{{ isDesktop ? '所有时间均按北京时间执行，任务在本机运行。' : '所有时间均按北京时间执行，保存后对服务端生效。' }}</p>
       </div>
       <el-button
         type="primary"
@@ -21,6 +49,22 @@ const { settings, busy, pageReady, saveAutomation } = inject("adminUi");
       >
     </div>
     <div class="settings-grid">
+      <section v-if="isDesktop" class="panel settings-panel">
+        <div class="setting-header">
+          <span class="metric-icon blue"><SwitchButton /></span>
+          <div><h2>开机自启</h2><p>登录 Windows 后在托盘启动。</p></div>
+        </div>
+        <div class="setting-line">
+          <strong>自动启动 SignHelpYou</strong>
+          <el-switch
+            aria-label="开机自启"
+            :model-value="startup === true"
+            :disabled="startup === null || startupBusy"
+            :loading="startupBusy"
+            @change="updateStartup"
+          />
+        </div>
+      </section>
       <section class="panel settings-panel">
         <div class="setting-header">
           <span class="metric-icon blue"><Calendar /></span>

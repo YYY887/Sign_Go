@@ -17,11 +17,12 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"signweb/config"
-	"signweb/internal/application/auth"
 	app "signweb/internal/application/checkin"
+	"signweb/internal/infrastructure/desktopdata"
 	"signweb/internal/infrastructure/mailer"
 	"signweb/internal/infrastructure/persistence"
 	"signweb/internal/infrastructure/school"
+	"signweb/internal/infrastructure/windowsstartup"
 	"signweb/internal/interfaces/desktop"
 	"signweb/internal/interfaces/http/handler"
 	webassets "signweb/web"
@@ -31,11 +32,12 @@ var version = "dev"
 var commit = "unknown"
 
 func main() {
-	dataDir := flag.String("data-dir", "", "配置和 SQLite 所在目录；默认 EXE 目录")
+	dataDir := flag.String("data-dir", "", "配置和 SQLite 所在目录；安装版默认用户数据目录")
 	check := flag.Bool("check", false, "只验证配置、数据库和内嵌页面，不运行任何任务")
 	initialize := flag.Bool("init", false, "根据已配置的 .env 创建空数据库，不覆盖已有数据")
+	startInTray := flag.Bool("start-in-tray", false, "启动后收起到系统托盘")
 	flag.Parse()
-	if err := run(*dataDir, *check, *initialize); err != nil {
+	if err := run(*dataDir, *check, *initialize, *startInTray); err != nil {
 		_, _ = fmt.Fprintln(os.Stderr, err)
 		if !*check && !*initialize {
 			desktop.ShowError(err.Error())
@@ -44,7 +46,7 @@ func main() {
 	}
 }
 
-func run(directory string, checkOnly, initialize bool) error {
+func run(directory string, checkOnly, initialize, startInTray bool) error {
 	if checkOnly && initialize {
 		return fmt.Errorf("--check 和 --init 不能同时使用")
 	}
@@ -53,7 +55,19 @@ func run(directory string, checkOnly, initialize bool) error {
 		if err != nil {
 			return err
 		}
-		directory = filepath.Dir(executable)
+		directory, err = config.DesktopDirectory(filepath.Dir(executable))
+		if err != nil {
+			return err
+		}
+	}
+	if !checkOnly {
+		created, err := desktopdata.Prepare(directory)
+		if err != nil {
+			return err
+		}
+		if created && initialize {
+			return json.NewEncoder(os.Stdout).Encode(map[string]any{"status": "initialized", "version": version})
+		}
 	}
 	load := config.LoadDesktop
 	if initialize {
@@ -65,7 +79,7 @@ func run(directory string, checkOnly, initialize bool) error {
 	}
 	logFile, err := os.OpenFile(filepath.Join(cfg.Directory, "desktop.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
 	if err != nil {
-		return fmt.Errorf("无法写入桌面日志，请将程序放到有写入权限的目录: %w", err)
+		return fmt.Errorf("无法写入用户数据目录的桌面日志: %w", err)
 	}
 	defer logFile.Close()
 	logger := slog.New(slog.NewJSONHandler(logFile, nil))
@@ -84,12 +98,7 @@ func run(directory string, checkOnly, initialize bool) error {
 		return err
 	}
 	defer service.Close()
-	loginCrypto, err := auth.NewLoginProtector()
-	if err != nil {
-		cancel()
-		return err
-	}
-	api, err := handler.New(service, cfg.AdminPassword, "", logger, cfg.DataKey, loginCrypto)
+	api, err := handler.NewDesktop(service, logger)
 	if err != nil {
 		cancel()
 		return err
@@ -99,7 +108,12 @@ func run(directory string, checkOnly, initialize bool) error {
 		cancel()
 		return err
 	}
-	assetsHandler, err := desktop.NewHandler(ctx, api.Routes(), assets)
+	startup, err := windowsstartup.New(cfg.Directory)
+	if err != nil {
+		cancel()
+		return err
+	}
+	assetsHandler, err := desktop.NewHandler(ctx, desktop.WithStartup(api, startup, logger), assets)
 	if err != nil {
 		cancel()
 		return err
@@ -118,6 +132,7 @@ func run(directory string, checkOnly, initialize bool) error {
 			"status": "ok", "version": version, "commit": commit, "accounts": len(state.Accounts), "events": len(state.Events),
 			"mailHistory": len(state.MailHistory), "backgroundTasks": cfg.BackgroundTasks,
 			"autoCheckin": state.Settings.AutoCheckin, "embeddedFrontend": true,
+			"authentication": "desktop", "dataDirectory": cfg.Directory,
 		})
 	}
 	tray, err := desktop.NewTray(logger)
@@ -130,6 +145,7 @@ func run(directory string, checkOnly, initialize bool) error {
 	}()
 	return wails.Run(&options.App{
 		Title: "SignHelpYou", Width: 1320, Height: 860, MinWidth: 760, MinHeight: 560,
+		StartHidden:      startInTray,
 		BackgroundColour: options.NewRGB(246, 248, 252),
 		AssetServer:      &assetserver.Options{Handler: assetsHandler},
 		OnStartup: func(wailsCtx context.Context) {

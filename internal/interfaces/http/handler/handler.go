@@ -24,6 +24,7 @@ type Handler struct {
 	loginCrypto  *auth.LoginProtector
 	webDist      string
 	logger       *slog.Logger
+	desktop      bool
 }
 
 // New constructs the HTTP handler with a configured admin password.
@@ -45,8 +46,12 @@ func (h *Handler) Routes() http.Handler {
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		write(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
-	mux.HandleFunc("POST /api/login", h.login)
-	mux.HandleFunc("GET /api/login/challenge", h.loginChallenge)
+	if !h.desktop {
+		mux.HandleFunc("POST /api/login", h.login)
+		mux.HandleFunc("GET /api/login/challenge", h.loginChallenge)
+		mux.Handle("GET /api/admin", h.authorize(http.HandlerFunc(h.readAdmin)))
+		mux.Handle("PUT /api/admin", h.authorize(http.HandlerFunc(h.updateAdmin)))
+	}
 	mux.Handle("GET /api/overview", h.authorize(http.HandlerFunc(h.overview)))
 	mux.Handle("GET /api/accounts", h.authorize(http.HandlerFunc(h.accounts)))
 	mux.Handle("GET /api/events", h.authorize(http.HandlerFunc(h.events)))
@@ -56,7 +61,6 @@ func (h *Handler) Routes() http.Handler {
 	mux.Handle("PUT /api/automation", h.authorize(http.HandlerFunc(h.updateAutomation)))
 	mux.Handle("GET /api/mail/settings", h.authorize(http.HandlerFunc(h.readMailSettings)))
 	mux.Handle("PUT /api/mail/settings", h.authorize(http.HandlerFunc(h.updateMailSettings)))
-	mux.Handle("GET /api/admin", h.authorize(http.HandlerFunc(h.readAdmin)))
 	mux.Handle("POST /api/accounts", h.authorize(http.HandlerFunc(h.createAccount)))
 	mux.Handle("PUT /api/accounts/{id}", h.authorize(http.HandlerFunc(h.updateAccount)))
 	mux.Handle("PATCH /api/accounts/{id}/enabled", h.authorize(http.HandlerFunc(h.setAccountEnabled)))
@@ -67,7 +71,6 @@ func (h *Handler) Routes() http.Handler {
 	mux.Handle("POST /api/accounts/{id}/profile", h.authorize(http.HandlerFunc(h.profile)))
 	mux.Handle("POST /api/checkin-all", h.authorize(http.HandlerFunc(h.checkinAll)))
 	mux.Handle("POST /api/mail/test", h.authorize(http.HandlerFunc(h.testMail)))
-	mux.Handle("PUT /api/admin", h.authorize(http.HandlerFunc(h.updateAdmin)))
 	h.mountWeb(mux)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Robots-Tag", "noindex, nofollow, noarchive, nosnippet")
@@ -117,6 +120,14 @@ func decode(r *http.Request, value any) error {
 
 func (h *Handler) authorize(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if h.desktop {
+			if r.Context().Value(desktopSessionKey{}) != h {
+				fail(w, http.StatusForbidden, "仅限桌面进程内部访问")
+				return
+			}
+			next.ServeHTTP(w, r)
+			return
+		}
 		token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if !h.verifyJWT(token) {
 			fail(w, 401, "管理登录已过期")

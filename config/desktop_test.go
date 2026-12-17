@@ -99,3 +99,38 @@ func TestExplicitInitializationNeverOverwritesDatabase(t *testing.T) {
 		t.Fatal("normal startup implicitly accepted a missing database")
 	}
 }
+
+func TestDesktopDoesNotRequireAnAdminPassword(t *testing.T) {
+	desktopEnvironment(t)
+	base := desktopFixture(t, "")
+	path := filepath.Join(base, ".env")
+	content, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	content = []byte(strings.ReplaceAll(string(content), "APP_ADMIN_PASSWORD=fixture-password\n", ""))
+	if err := os.WriteFile(path, content, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadDesktop(base); err != nil {
+		t.Fatalf("desktop still needs an admin password: %v", err)
+	}
+	if _, err := LoadFile(path); err == nil {
+		t.Fatal("server no longer requires a configured admin password")
+	}
+}
+
+func TestInstalledDirectoryKeepsDataSeparateFromProgram(t *testing.T) {
+	base := t.TempDir()
+	t.Setenv("LOCALAPPDATA", filepath.Join(base, "user-data"))
+	program := filepath.Join(base, "Programs", "SignHelpYou")
+	directory, err := DesktopDirectory(program)
+	if err != nil || directory != filepath.Join(base, "user-data", "SignHelpYou") {
+		t.Fatalf("unexpected installed data path: %s, %v", directory, err)
+	}
+	portable := desktopFixture(t, "")
+	directory, err = DesktopDirectory(portable)
+	if err != nil || directory != portable {
+		t.Fatal("portable data directory compatibility was lost")
+	}
+}

@@ -10,7 +10,7 @@ if ($Version -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$') {
     throw 'Version 必须是 SemVer，例如 1.0.0 或 1.1.0-beta.1'
 }
 if (-not $OutputDirectory) {
-    $OutputDirectory = Join-Path $projectRoot 'release\SignHelpYou-Desktop'
+    $OutputDirectory = Join-Path $projectRoot 'release\desktop-install'
 }
 $OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
 
@@ -53,6 +53,7 @@ try {
 
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $projectRoot 'cmd\desktop\build\bin\SignHelpYou.exe') -Destination (Join-Path $OutputDirectory 'SignHelpYou.exe') -Force
+& (Join-Path $PSScriptRoot 'build-msi.ps1') -Executable (Join-Path $OutputDirectory 'SignHelpYou.exe') -Version $Version -OutputFile (Join-Path $OutputDirectory 'SignHelpYou.msi')
 if ($SnapshotPath) {
     $configExists = Test-Path -LiteralPath (Join-Path $OutputDirectory '.env')
     $databaseExists = Test-Path -LiteralPath (Join-Path $OutputDirectory 'data\signweb.db')
@@ -67,4 +68,3 @@ if ($SnapshotPath) {
 }
 Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\desktop.md') -Destination (Join-Path $OutputDirectory '使用说明.md') -Force
 Copy-Item -LiteralPath (Join-Path $projectRoot '.env.example') -Destination (Join-Path $OutputDirectory '.env.example') -Force
-Write-Output "桌面版已构建：$(Join-Path $OutputDirectory 'SignHelpYou.exe')"
