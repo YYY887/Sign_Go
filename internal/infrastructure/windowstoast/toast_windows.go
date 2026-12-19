@@ -17,11 +17,13 @@ import (
 // Keep the identity in sync with the MSI Start menu shortcut. The script is
 // fixed. Toast text is XML-escaped and passed through standard input.
 const send = `$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 $null = [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType=WindowsRuntime]
 $null = [Windows.UI.Notifications.ToastNotification, Windows.UI.Notifications, ContentType=WindowsRuntime]
 $null = [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType=WindowsRuntime]
 $notifier = [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('SignHelpYou.Desktop')
-if ($notifier.Setting -ne 'Enabled') { throw "Windows notification setting: $($notifier.Setting)" }
+$setting = [string]$notifier.Setting
+if ($setting -and $setting -ne 'Enabled') { throw "Windows notification setting: $setting" }
 $reader = [System.IO.StreamReader]::new([Console]::OpenStandardInput(), [System.Text.Encoding]::UTF8)
 $xml = [Windows.Data.Xml.Dom.XmlDocument]::new()
 $xml.LoadXml($reader.ReadToEnd())
