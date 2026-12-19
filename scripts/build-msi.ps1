@@ -16,6 +16,7 @@ if ($Version -notmatch '^(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?$' -or
 }
 $productVersion = '{0}.{1}.{2}' -f [int]$Matches[1], [int]$Matches[2], [int]$Matches[3]
 $productName = if ($TestPackage) { 'SignHelpYou Installer Test' } else { 'SignHelpYou' }
+$toastAppID = if ($TestPackage) { 'SignHelpYou.InstallerTest' } else { 'SignHelpYou.Desktop' }
 $upgradeCode = if ($TestPackage) { '874BA95A-B627-4AF0-B58A-68A9C9184940' } else { '80112FA8-2F78-4BFB-A6BB-36737A6F613D' }
 $programComponent = if ($TestPackage) { 'EEB59223-4383-4B85-8514-B7BE8A735BC0' } else { '17C4A284-3719-4755-AE52-F23610B3F435' }
 
@@ -40,7 +41,7 @@ $source = Join-Path $projectRoot 'cmd\desktop\installer\SignHelpYou.wxs'
 $documentation = Join-Path $projectRoot 'docs\desktop.md'
 $icon = Join-Path $projectRoot 'internal\interfaces\desktop\tray.ico'
 try {
-    & $candle -nologo -arch x64 "-dVersion=$productVersion" "-dProductName=$productName" "-dUpgradeCode=$upgradeCode" "-dProgramComponent=$programComponent" "-dAppExe=$Executable" "-dDocumentation=$documentation" "-dAppIcon=$icon" -out $objectFile $source
+    & $candle -nologo -arch x64 "-dVersion=$productVersion" "-dProductName=$productName" "-dToastAppID=$toastAppID" "-dUpgradeCode=$upgradeCode" "-dProgramComponent=$programComponent" "-dAppExe=$Executable" "-dDocumentation=$documentation" "-dAppIcon=$icon" -out $objectFile $source
     if ($LASTEXITCODE -ne 0) { throw 'WiX 编译失败' }
     & $light -nologo -spdb -out $OutputFile $objectFile
     if ($LASTEXITCODE -ne 0) { throw 'MSI 链接失败' }

@@ -51,6 +51,7 @@ func (t *Tray) Start(lifetime, native context.Context) {
 				systray.SetTooltip("SignHelpYou · 关闭窗口后继续后台运行")
 				open := systray.AddMenuItem("打开主窗口", "显示 SignHelpYou")
 				hide := systray.AddMenuItem("收起到托盘", "后台任务继续运行")
+				testNotification := systray.AddMenuItem("测试系统通知", "发送一条 Windows 通知")
 				systray.AddSeparator()
 				quit := systray.AddMenuItem("退出程序", "停止本机任务并退出")
 				t.ready.Store(true)
@@ -67,6 +68,11 @@ func (t *Tray) Start(lifetime, native context.Context) {
 							wailsruntime.WindowUnminimise(native)
 						case <-hide.ClickedCh:
 							wailsruntime.WindowHide(native)
+						case <-testNotification.ClickedCh:
+							if err := TestNotification(lifetime); err != nil && lifetime.Err() == nil {
+								t.logger.Warn("Windows 测试通知发送失败", "error", err)
+								ShowError("测试通知发送失败，请在 Windows 设置中检查 SignHelpYou 的通知权限。")
+							}
 						case <-quit.ClickedCh:
 							t.exiting.Store(true)
 							wailsruntime.Quit(native)

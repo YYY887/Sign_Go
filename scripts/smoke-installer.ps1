@@ -39,6 +39,15 @@ function Assert-UserData {
     }
 }
 
+function Assert-NotificationShortcut {
+    $shell = New-Object -ComObject Shell.Application
+    $programs = $shell.NameSpace([Environment]::GetFolderPath('Programs'))
+    $shortcut = $programs.ParseName('SignHelpYou Installer Test.lnk')
+    if (-not $shortcut -or $shortcut.ExtendedProperty('System.AppUserModel.ID') -ne 'SignHelpYou.InstallerTest') {
+        throw '开始菜单快捷方式缺少 Windows 通知标识'
+    }
+}
+
 New-Item -ItemType Directory -Path $fixture | Out-Null
 $first = Join-Path $fixture 'previous.msi'
 $next = Join-Path $fixture 'next.msi'
@@ -48,6 +57,7 @@ try {
     & (Join-Path $PSScriptRoot 'build-msi.ps1') -Executable $Executable -Version 1.0.1 -OutputFile $next -TestPackage
     Invoke-Installer '/i' $first 'install.log'
     $cleanupPackage = $first
+    Assert-NotificationShortcut
     if ((Get-FileHash -LiteralPath $installedExe).Hash -ne (Get-FileHash -LiteralPath $Executable).Hash) {
         throw '安装的可执行文件与构建产物不一致'
     }
@@ -61,6 +71,7 @@ try {
     Invoke-Installer '/i' $next 'upgrade.log'
     $cleanupPackage = $next
     Assert-UserData
+    Assert-NotificationShortcut
     if (-not (Test-Path -LiteralPath $startupShortcut)) { throw '升级删除了开机自启快捷方式' }
     $report = Get-DesktopReport '--check'
     if ($report.status -ne 'ok' -or $report.authentication -ne 'desktop') { throw '升级后桌面预检失败' }

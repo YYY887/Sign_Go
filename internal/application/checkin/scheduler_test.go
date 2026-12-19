@@ -32,7 +32,7 @@ func TestBackgroundShutdownWaitsForCancelledIO(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		service.RunBackground(ctx)
+		service.RunBackground(ctx, nil)
 	}()
 	select {
 	case <-school.started:
@@ -57,34 +57,23 @@ func TestAlreadyCancelledBackgroundDoesNotStartOperations(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	service.RunBackground(ctx)
+	service.RunBackground(ctx, nil)
 	if school.checkins != 0 || school.renews != 0 || school.profiles != 0 {
 		t.Fatal("cancelled application started an operation")
 	}
 }
 
-type notifyCheckinSchool struct {
-	fakeSchool
-	submitted chan struct{}
-}
-
-func (s *notifyCheckinSchool) CheckIn(ctx context.Context, token, ruleID string) (string, error) {
-	message, err := s.fakeSchool.CheckIn(ctx, token, ruleID)
-	close(s.submitted)
-	return message, err
-}
-
 func TestScheduleRunsWhenAppStartsAfterConfiguredTime(t *testing.T) {
 	state := domain.DefaultState()
 	state.Settings.AutoCheckin = true
-	state.Accounts = []domain.Account{{ID: "one", Enabled: true, Token: "fixture"}}
+	state.Accounts = []domain.Account{
+		{ID: "one", Enabled: true, Token: "fixture"},
+		{ID: "disabled", Enabled: false, Token: "disabled"},
+	}
 	repo := &memoryRepo{state: state}
-	school := &notifyCheckinSchool{
-		fakeSchool: fakeSchool{
-			rules:      []domain.RuleWindow{{ID: "late", Start: "22:00", End: "22:30"}},
-			canCheckin: true,
-		},
-		submitted: make(chan struct{}),
+	school := &fakeSchool{
+		rules:      []domain.RuleWindow{{ID: "late", Start: "22:00", End: "22:30"}},
+		canCheckin: true,
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
@@ -94,13 +83,19 @@ func TestScheduleRunsWhenAppStartsAfterConfiguredTime(t *testing.T) {
 	}
 	defer service.Close()
 	service.now = func() time.Time { return time.Date(2026, 12, 18, 22, 3, 41, 0, china()) }
+	results := make(chan ScheduledCheckinResult, 1)
 	finished := make(chan struct{})
 	go func() {
 		defer close(finished)
-		service.runCheckinSchedule(ctx)
+		service.runCheckinSchedule(ctx, func(_ context.Context, result ScheduledCheckinResult) {
+			results <- result
+		})
 	}()
 	select {
-	case <-school.submitted:
+	case result := <-results:
+		if result.Succeeded != 1 || result.Skipped != 1 || result.Failed != 0 {
+			t.Errorf("unexpected check-in summary: %+v", result)
+		}
 		cancel()
 	case <-ctx.Done():
 		t.Error("startup missed the still-open check-in window")

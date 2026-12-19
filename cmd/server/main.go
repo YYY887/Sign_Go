@@ -56,7 +56,7 @@ func main() {
 	backgroundDone := make(chan struct{})
 	go func() {
 		defer close(backgroundDone)
-		service.RunBackground(ctx)
+		service.RunBackground(ctx, nil)
 	}()
 	defer func() {
 		stop()

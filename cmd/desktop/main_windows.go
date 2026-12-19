@@ -36,7 +36,15 @@ func main() {
 	check := flag.Bool("check", false, "只验证配置、数据库和内嵌页面，不运行任何任务")
 	initialize := flag.Bool("init", false, "根据已配置的 .env 创建空数据库，不覆盖已有数据")
 	startInTray := flag.Bool("start-in-tray", false, "启动后收起到系统托盘")
+	testNotification := flag.Bool("test-notification", false, "发送一条 Windows 测试通知")
 	flag.Parse()
+	if *testNotification {
+		if err := desktop.TestNotification(context.Background()); err != nil {
+			_, _ = fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := run(*dataDir, *check, *initialize, *startInTray); err != nil {
 		_, _ = fmt.Fprintln(os.Stderr, err)
 		if !*check && !*initialize {
@@ -158,7 +166,9 @@ func run(directory string, checkOnly, initialize, startInTray bool) error {
 				workers.Add(1)
 				go func() {
 					defer workers.Done()
-					service.RunBackground(ctx)
+					service.RunBackground(ctx, func(ctx context.Context, result app.ScheduledCheckinResult) {
+						desktop.NotifyScheduledCheckin(ctx, logger, result)
+					})
 				}()
 			}
 		},

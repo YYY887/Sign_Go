@@ -27,7 +27,9 @@
         <File Id="ApplicationExe" Source="$(var.AppExe)" Name="SignHelpYou.exe" />
         <File Id="DesktopDocumentation" Source="$(var.Documentation)" Name="README.md" />
         <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="$(var.ProductName)"
-                  Target="[#ApplicationExe]" WorkingDirectory="AppInstallFolder" />
+                  Target="[#ApplicationExe]" WorkingDirectory="AppInstallFolder">
+          <ShortcutProperty Key="System.AppUserModel.ID" Value="$(var.ToastAppID)" />
+        </Shortcut>
         <Shortcut Id="DesktopShortcut" Directory="DesktopFolder" Name="$(var.ProductName)"
                   Target="[#ApplicationExe]" WorkingDirectory="AppInstallFolder" />
         <RemoveFile Id="StartupShortcutCleanup" Directory="StartupFolder" Name="$(var.ProductName).lnk" On="uninstall" />
