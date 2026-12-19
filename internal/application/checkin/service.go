@@ -404,8 +404,10 @@ func (s *Service) CheckIn(ctx context.Context, accountID string, automatic bool)
 }
 
 type checkinAttempt struct {
-	automatic, batch                 bool
-	ruleID, windowDate, checkedToken string
+	automatic, batch bool
+	rule             *domain.RuleWindow
+	scheduledAt      time.Time
+	checkedToken     string
 }
 
 func (s *Service) checkIn(ctx context.Context, accountID string, attempt checkinAttempt) (domain.Event, error) {
@@ -433,14 +435,26 @@ func (s *Service) checkIn(ctx context.Context, accountID string, attempt checkin
 			return domain.Event{}, errors.New("签到期限已结束")
 		}
 	}
-	today := attempt.windowDate
-	if today == "" {
-		today = now.In(china()).Format(time.DateOnly)
+	today := now.In(china()).Format(time.DateOnly)
+	var ruleID string
+	if attempt.rule != nil {
+		settings := s.Settings()
+		if !settings.AutoCheckin || settings.CheckinTime != attempt.scheduledAt.In(china()).Format("15:04") {
+			return domain.Event{}, errors.New("自动签到设置已变更")
+		}
+		if now.Before(attempt.scheduledAt) || !attempt.rule.SameWindow(attempt.scheduledAt, now) {
+			return domain.Event{}, errors.New("已离开原定签到时段")
+		}
+		if alreadyCheckedIn(account, *attempt.rule, attempt.scheduledAt) {
+			return domain.Event{}, errors.New("本签到时段已执行签到")
+		}
+		today = attempt.rule.WindowDate(now)
+		ruleID = attempt.rule.ID
 	}
 	if attempt.automatic && account.LastCheckinDate == today {
 		return domain.Event{}, errors.New("今天已执行自动签到")
 	}
-	message, operationErr := s.school.CheckIn(ctx, account.Token, attempt.ruleID)
+	message, operationErr := s.school.CheckIn(ctx, account.Token, ruleID)
 	if operationErr != nil {
 		message = operationErr.Error()
 	}
@@ -608,75 +622,6 @@ func (s *Service) Tick(ctx context.Context) {
 		}
 		if _, err := s.SyncProfile(ctx, account.ID); err != nil {
 			s.logger.Error("学校资料同步未保存", "account_id", account.ID, "error", err)
-		}
-	}
-}
-
-// ScheduleUpdates signals that the daily check-in timer must be recalculated.
-func (s *Service) ScheduleUpdates() <-chan struct{} { return s.scheduleUpdates }
-
-// NextCheckinAt returns the next configured Beijing-time check-in instant.
-func (s *Service) NextCheckinAt(now time.Time) (time.Time, bool) {
-	settings := s.Settings()
-	if !settings.AutoCheckin {
-		return time.Time{}, false
-	}
-	parsed, err := time.Parse("15:04", settings.CheckinTime)
-	if err != nil {
-		return time.Time{}, false
-	}
-	local := now.In(china())
-	next := time.Date(local.Year(), local.Month(), local.Day(), parsed.Hour(), parsed.Minute(), 0, 0, china())
-	if !next.After(local) {
-		next = next.AddDate(0, 0, 1)
-	}
-	return next, true
-}
-
-// RunScheduledCheckin checks each eligible account once, in order, at the configured time.
-func (s *Service) RunScheduledCheckin(ctx context.Context) {
-	snapshot := s.Snapshot()
-	if !snapshot.Settings.AutoCheckin {
-		return
-	}
-	now := s.now().In(china())
-	if now.Format("15:04") != snapshot.Settings.CheckinTime {
-		return
-	}
-	for _, account := range s.Snapshot().Accounts {
-		now = s.now().In(china())
-		if ctx.Err() != nil {
-			return
-		}
-		if !account.BatchCheckinAvailable(now) {
-			continue
-		}
-		rules, err := s.school.ListRules(ctx, account.Token)
-		if err != nil {
-			s.logger.Warn("定时签到规则读取失败", "account_id", account.ID, "error", err)
-			continue
-		}
-		if err := s.saveRules(account.ID, account.Token, rules); err != nil {
-			s.logger.Error("学校签到规则未保存", "account_id", account.ID, "error", err)
-		}
-		for _, rule := range rules {
-			windowDate := rule.WindowDate(now)
-			alreadySucceeded := account.LastSuccessAt != nil && rule.ActiveAt(*account.LastSuccessAt) && rule.WindowDate(*account.LastSuccessAt) == windowDate
-			if !rule.ActiveAt(now) || account.LastCheckinDate == windowDate || alreadySucceeded {
-				continue
-			}
-			ready, err := s.school.CanCheckIn(ctx, account.Token, rule.ID)
-			if err != nil {
-				s.logger.Warn("定时签到状态读取失败", "account_id", account.ID, "rule_id", rule.ID, "error", err)
-				continue
-			}
-			if ready {
-				attempt := checkinAttempt{automatic: true, ruleID: rule.ID, windowDate: windowDate, checkedToken: account.Token}
-				if _, err := s.checkIn(ctx, account.ID, attempt); err != nil {
-					s.logger.Error("自动签到未执行", "account_id", account.ID, "rule_id", rule.ID, "error", err)
-				}
-				break
-			}
 		}
 	}
 }

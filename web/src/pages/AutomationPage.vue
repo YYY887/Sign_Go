@@ -89,7 +89,7 @@ async function updateStartup(enabled) {
               placeholder="选择签到时间"
             />
             <div class="field-help">
-              每天到点执行一次；若不在学校签到时段内，当次跳过。
+              错过设定时间后，原签到窗口仍开放时可补执行一次。
             </div>
           </el-form-item>
         </el-form>

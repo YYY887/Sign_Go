@@ -96,8 +96,8 @@ func TestTickRenewsThenChecksInOnceAndEmailsBothResults(t *testing.T) {
 	if school.checkins != 0 {
 		t.Fatal("maintenance tick performed a check-in")
 	}
-	service.RunScheduledCheckin(context.Background())
-	service.RunScheduledCheckin(context.Background())
+	service.runScheduledCheckin(context.Background(), now)
+	service.runScheduledCheckin(context.Background(), now)
 	if school.renews != 1 || school.checkins != 1 || school.lastRuleID != "rule-7" || notifier.sent != 2 || notifier.events[0].Action != "自动续期" || notifier.events[1].Action != "自动签到" {
 		t.Fatalf("renew=%d checkin=%d mail=%d", school.renews, school.checkins, notifier.sent)
 	}
@@ -307,24 +307,25 @@ func TestScheduledCheckInChecksRuleAndStatusOnlyAtTime(t *testing.T) {
 		t.Fatal(err)
 	}
 	service.now = func() time.Time { return now }
-	service.RunScheduledCheckin(context.Background())
+	scheduled := time.Date(2026, 12, 1, 21, 45, 0, 0, china())
+	service.runScheduledCheckin(context.Background(), scheduled)
 	if school.checkins != 0 || school.statusCalls != 0 {
 		t.Fatal("called school status before configured time")
 	}
 	now = time.Date(2026, 12, 1, 21, 30, 0, 0, china())
-	service.RunScheduledCheckin(context.Background())
+	service.runScheduledCheckin(context.Background(), scheduled)
 	if school.checkins != 0 || school.statusCalls != 0 {
 		t.Fatal("checked status before configured time")
 	}
 	now = time.Date(2026, 12, 1, 21, 45, 0, 0, china())
-	service.RunScheduledCheckin(context.Background())
+	service.runScheduledCheckin(context.Background(), scheduled)
 	if school.checkins != 0 || school.statusCalls != 1 {
 		t.Fatal("submitted before school allowed check-in")
 	}
 	school.canCheckin = true
 	now = time.Date(2026, 12, 2, 21, 45, 0, 0, china())
-	service.RunScheduledCheckin(context.Background())
-	service.RunScheduledCheckin(context.Background())
+	service.runScheduledCheckin(context.Background(), scheduled.AddDate(0, 0, 1))
+	service.runScheduledCheckin(context.Background(), scheduled.AddDate(0, 0, 1))
 	if school.checkins != 1 || school.lastRuleID != "late-rule" || repo.state.Accounts[0].LastCheckinDate != "2026-12-02" || len(repo.state.Accounts[0].Rules) != 1 || repo.state.Accounts[0].Rules[0].Start != "21:30:00" {
 		t.Fatalf("unexpected automatic check-in: calls=%d rule=%s date=%s", school.checkins, school.lastRuleID, repo.state.Accounts[0].LastCheckinDate)
 	}
@@ -373,13 +374,14 @@ func TestCrossMidnightRuleDoesNotSubmitTwice(t *testing.T) {
 		t.Fatal(err)
 	}
 	service.now = func() time.Time { return now }
-	service.RunScheduledCheckin(context.Background())
+	scheduled := time.Date(2026, 12, 2, 0, 15, 0, 0, china())
+	service.runScheduledCheckin(context.Background(), scheduled)
 	if school.checkins != 0 {
 		t.Fatal("submitted before configured after-midnight time")
 	}
 	now = time.Date(2026, 12, 2, 0, 15, 0, 0, china())
-	service.RunScheduledCheckin(context.Background())
-	service.RunScheduledCheckin(context.Background())
+	service.runScheduledCheckin(context.Background(), scheduled)
+	service.runScheduledCheckin(context.Background(), scheduled)
 	if school.checkins != 1 || repo.state.Accounts[0].LastCheckinDate != "2026-12-01" {
 		t.Fatalf("cross-midnight duplicate: calls=%d date=%s", school.checkins, repo.state.Accounts[0].LastCheckinDate)
 	}
@@ -399,7 +401,7 @@ func TestManualSuccessDuringOvernightWindowPreventsAutomaticDuplicate(t *testing
 		t.Fatal(err)
 	}
 	service.now = func() time.Time { return now }
-	service.RunScheduledCheckin(context.Background())
+	service.runScheduledCheckin(context.Background(), now)
 	if school.checkins != 0 {
 		t.Fatalf("duplicate automatic check-in after manual success: %d", school.checkins)
 	}

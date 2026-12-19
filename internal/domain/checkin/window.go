@@ -28,6 +28,11 @@ func (r RuleWindow) ActiveAt(now time.Time) bool {
 	return minute >= start && minute <= end
 }
 
+// SameWindow reports whether both instants belong to one occurrence of the rule.
+func (r RuleWindow) SameWindow(first, second time.Time) bool {
+	return r.ActiveAt(first) && r.ActiveAt(second) && r.WindowDate(first) == r.WindowDate(second)
+}
+
 // WindowDate returns the date on which a cross-midnight rule window began.
 func (r RuleWindow) WindowDate(now time.Time) string {
 	local := now.In(time.FixedZone("北京时间", 8*3600))

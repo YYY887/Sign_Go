@@ -74,7 +74,7 @@ func TestExpiredAndDisabledAccountsAreSkippedExceptForSingleCheckin(t *testing.T
 		t.Fatal(err)
 	}
 	service.now = func() time.Time { return now }
-	service.RunScheduledCheckin(ctx)
+	service.runScheduledCheckin(ctx, now)
 	if school.checkins != 2 || school.statusCalls != 2 {
 		t.Fatalf("scheduled run submitted %d requests after %d status checks", school.checkins, school.statusCalls)
 	}
